@@ -3,7 +3,6 @@ import axios from "axios";
 
 function BookingManagement() {
   const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [message, setMessage] = useState("");
@@ -45,6 +44,19 @@ function BookingManagement() {
     } catch (error) {
       console.error("Error cancelling booking:", error);
       setMessage("Error cancelling booking");
+    }
+    setTimeout(() => setMessage(""), 3000);
+  };
+
+  const handleApproveBooking = async (bookingId) => {
+    try {
+      const adminEmail = localStorage.getItem('adminEmail') || 'admin@carrental.com';
+      await axios.patch(`/api/bookings/${bookingId}/approve`, { adminEmail });
+      setMessage("Booking approved! User can now proceed with payment.");
+      fetchBookings();
+    } catch (error) {
+      console.error("Error approving booking:", error);
+      setMessage(error.response?.data?.message || "Error approving booking");
     }
     setTimeout(() => setMessage(""), 3000);
   };
@@ -131,11 +143,6 @@ function BookingManagement() {
   const successButtonStyle = {
     ...buttonStyle,
     background: "#059669"
-  };
-
-  const warningButtonStyle = {
-    ...buttonStyle,
-    background: "#d97706"
   };
 
   const inputStyle = {
@@ -246,23 +253,80 @@ function BookingManagement() {
               </div>
 
               <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                {booking.status !== "confirmed" && (
-                  <button
-                    style={successButtonStyle}
-                    onClick={() => handleStatusChange(booking._id, "confirmed")}
-                  >
-                    Confirm
-                  </button>
+                {/* Hide all approval-related actions if trip is completed */}
+                {booking.status !== "completed" && (
+                  <>
+                    {/* Show approve button only if advance payment is made and not yet approved */}
+                    {!booking.adminApproved && 
+                     (booking.paymentStatus === "advance_paid" || booking.paymentStatus === "fully_paid") && (
+                      <button
+                        style={{
+                          ...successButtonStyle,
+                          background: "#10b981",
+                          fontWeight: "600"
+                        }}
+                        onClick={() => handleApproveBooking(booking._id)}
+                      >
+                        ✓ Approve Booking
+                      </button>
+                    )}
+                    {/* Show message if advance payment not made yet */}
+                    {!booking.adminApproved && booking.paymentStatus === "pending" && (
+                      <span style={{
+                        padding: "8px 12px",
+                        background: "#fef3c7",
+                        color: "#92400e",
+                        borderRadius: "6px",
+                        fontSize: "13px",
+                        fontWeight: "600"
+                      }}>
+                        ⏳ Waiting for advance payment
+                      </span>
+                    )}
+                    {booking.adminApproved && (
+                      <span style={{
+                        padding: "8px 12px",
+                        background: "#d1fae5",
+                        color: "#065f46",
+                        borderRadius: "6px",
+                        fontSize: "13px",
+                        fontWeight: "600"
+                      }}>
+                        ✓ Approved - Trip can proceed
+                      </span>
+                    )}
+                    {booking.status !== "confirmed" && booking.adminApproved && booking.status === "pending" && (
+                      <button
+                        style={successButtonStyle}
+                        onClick={() => handleStatusChange(booking._id, "confirmed")}
+                      >
+                        Confirm
+                      </button>
+                    )}
+                  </>
                 )}
                 {booking.status !== "completed" && booking.status === "confirmed" && (
                   <button
                     style={successButtonStyle}
                     onClick={() => handleStatusChange(booking._id, "completed")}
                   >
-                    Mark Complete
+                    Mark Trip Complete
                   </button>
                 )}
-                {booking.status !== "cancelled" && (
+                {booking.status === "completed" && (
+                  <span style={{
+                    padding: "8px 12px",
+                    background: "#dbeafe",
+                    color: "#1e40af",
+                    borderRadius: "6px",
+                    fontSize: "13px",
+                    fontWeight: "600"
+                  }}>
+                    ✓ Trip Completed
+                  </span>
+                )}
+                {/* Hide cancel button if trip is completed */}
+                {booking.status !== "cancelled" && booking.status !== "completed" && (
                   <button
                     style={dangerButtonStyle}
                     onClick={() => handleCancelBooking(booking._id)}

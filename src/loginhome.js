@@ -180,8 +180,51 @@ const vehicles = [
   },
 ];
 
+const quickStats = [
+  { label: "Upcoming Trips", value: "02", helper: "This month" },
+  { label: "Reward Points", value: "1,250", helper: "Worth ₹800" },
+  { label: "Saved Hours", value: "18h", helper: "Compared to taxis" },
+];
+
+const quickActions = [
+  {
+    title: "Continue Booking",
+    description: "Finish an in-progress reservation",
+    action: "booking",
+    icon: "🧾",
+  },
+  {
+    title: "View Trips",
+    description: "Check upcoming and past rides",
+    action: "trips",
+    icon: "🧭",
+  },
+  {
+    title: "Need Assistance?",
+    description: "Chat with our concierge team",
+    action: "support",
+    icon: "💬",
+  },
+];
+
+const perks = [
+  {
+    title: "Concierge Delivery",
+    copy: "Doorstep drop & pickup across 20+ cities.",
+  },
+  {
+    title: "Zero Deposit",
+    copy: "Pay only for the ride. No hidden security fee.",
+  },
+  {
+    title: "Smart Insurance",
+    copy: "Complete coverage with roadside assistance.",
+  },
+];
+
 function LoginHome({ username, onLogout }) {
   const scrollRef = useRef();
+  const fleetRef = useRef();
   const navigate = useNavigate();
 
   const scroll = (scrollOffset) => {
@@ -194,38 +237,107 @@ function LoginHome({ username, onLogout }) {
   };
 
   const handleBookNow = (vehicle) => {
-    // Go to booking form with vehicle pre-selected
     navigate("/Booking", { state: { vehicle } });
   };
 
-  return (
-    <div className="container">
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginBottom: "20px",
-        }}
-      >
-        <h2>Welcome, {username}!</h2>
-        <button
-          onClick={handleLogout}
-          style={{
-            padding: "8px 15px",
-            background: "#f00",
-            color: "#fff",
-            border: "none",
-            borderRadius: "5px",
-            cursor: "pointer",
-          }}
-        >
-          Logout
-        </button>
-      </div>
+  const handleQuickAction = (action) => {
+    switch (action) {
+      case "booking":
+        navigate("/Booking");
+        break;
+      case "trips":
+        navigate("/profile");
+        break;
+      case "support":
+      default:
+        navigate("/contact");
+        break;
+    }
+  };
 
-      <div className="container">
-        <h1>Popular Cars</h1>
+  const handleBrowseFleet = () => {
+    if (fleetRef.current) {
+      fleetRef.current.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
+  return (
+    <div className="loginhome-page">
+      <section className="dashboard-hero">
+        <div className="hero-copy">
+          <p className="eyebrow">Hi {username || "there"}, welcome back 👋</p>
+          <h1>Plan your next drive with confidence.</h1>
+          <p className="subhead">
+            Premium, sanitized cars with instant confirmations and concierge
+            support across Tamil Nadu.
+          </p>
+          <div className="hero-ctas">
+            <button className="btn primary" onClick={() => navigate("/Booking")}>
+              Book a ride
+            </button>
+            <button className="btn ghost" onClick={handleBrowseFleet}>
+              Browse fleet
+            </button>
+          </div>
+        </div>
+        <div className="hero-panel">
+          <div className="hero-panel__stats">
+            <span>Last trip</span>
+            <strong>320 km • 3d • Coimbatore</strong>
+          </div>
+          <div className="hero-panel__cta">
+            <p>Ready for weekend getaways?</p>
+            <button className="btn secondary" onClick={handleLogout}>
+              Logout
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="stats-section">
+        {quickStats.map((stat) => (
+          <article key={stat.label} className="stat-card">
+            <p>{stat.label}</p>
+            <h3>{stat.value}</h3>
+            <span>{stat.helper}</span>
+          </article>
+        ))}
+      </section>
+
+      <section className="quick-action-section">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Shortcuts</p>
+            <h2>Jump back into your journey</h2>
+          </div>
+        </div>
+        <div className="quick-action-grid">
+          {quickActions.map((card) => (
+            <button
+              key={card.title}
+              className="quick-action-card"
+              onClick={() => handleQuickAction(card.action)}
+            >
+              <span className="icon">{card.icon}</span>
+              <div>
+                <h3>{card.title}</h3>
+                <p>{card.description}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="fleet-section" ref={fleetRef}>
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Top picks</p>
+            <h2>Popular cars near you</h2>
+          </div>
+          <button className="text-link" onClick={handleBrowseFleet}>
+            View all models →
+          </button>
+        </div>
         <div className="carousel-wrapper">
           <button className="arrow left" onClick={() => scroll(-300)}>
             ❮
@@ -250,14 +362,11 @@ function LoginHome({ username, onLogout }) {
                   </div>
                   <div>
                     <strong>{v.Seater}</strong>
+                    <span>Seating</span>
                   </div>
                 </div>
-                <br />
-                <button
-                  className="btn"
-                  onClick={() => handleBookNow(v)}
-                >
-                  Book Now
+                <button className="btn tertiary" onClick={() => handleBookNow(v)}>
+                  Book now
                 </button>
               </div>
             ))}
@@ -266,7 +375,24 @@ function LoginHome({ username, onLogout }) {
             ❯
           </button>
         </div>
-      </div>
+      </section>
+
+      <section className="perks-section">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Why travellers choose us</p>
+            <h2>More than rentals, it’s a full-service experience</h2>
+          </div>
+        </div>
+        <div className="perks-grid">
+          {perks.map((perk) => (
+            <article key={perk.title} className="perk-card">
+              <h3>{perk.title}</h3>
+              <p>{perk.copy}</p>
+            </article>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

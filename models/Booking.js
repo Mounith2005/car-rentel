@@ -53,6 +53,18 @@ const bookingSchema = new mongoose.Schema(
       enum: ["pending", "confirmed", "completed", "cancelled"], 
       default: "pending"
     },
+    adminApproved: {
+      type: Boolean,
+      default: false
+    },
+    approvedBy: {
+      type: String,
+      default: null
+    },
+    approvedAt: {
+      type: Date,
+      default: null
+    },
     totalAmount: { 
       type: Number, 
       default: 0,

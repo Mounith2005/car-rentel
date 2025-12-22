@@ -1,6 +1,7 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
+const path = require('path');
 require("dotenv").config();
 const sgMail = require("@sendgrid/mail"); 
 const bcrypt = require("bcryptjs");
@@ -22,11 +23,13 @@ app.use(cors());
 // Routes
 app.use("/api/cars", require("./routes/cars"));
 app.use("/api/bookings", require("./routes/bookings"));
+app.use("/api/payments", require("./routes/payments"));
 
 // Connect MongoDB with enhanced error handling and retry logic
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect("mongodb://127.0.0.1:27017/car_rental", {
+    const MONGODB_URI = process.env.MONGODB_URI || "mongodb://127.0.0.1:27017/car_rental";
+    const conn = await mongoose.connect(MONGODB_URI, {
       maxPoolSize: 10, // Maintain up to 10 socket connections
       serverSelectionTimeoutMS: 5000, // Keep trying to send operations for 5 seconds
       socketTimeoutMS: 45000, // Close sockets after 45 seconds of inactivity
@@ -677,9 +680,19 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: 'Internal server error' });
 });
 
-// Handle 404 routes
-app.use('*', (req, res) => {
-  res.status(404).json({ message: 'Route not found' });
+// Serve static assets in production
+if (process.env.NODE_ENV === 'production') {
+  // Set static folder
+  app.use(express.static(path.join(__dirname, 'build')));
+
+  app.get('*', (req, res) => {
+    res.sendFile(path.resolve(__dirname, 'build', 'index.html'));
+  });
+}
+
+// Handle 404 routes - API only
+app.use('/api/*', (req, res) => {
+  res.status(404).json({ message: 'API route not found' });
 });
 
 // Graceful shutdown

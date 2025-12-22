@@ -7,6 +7,8 @@ function CarManagement() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingCar, setEditingCar] = useState(null);
   const [message, setMessage] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterCategory, setFilterCategory] = useState("all");
   const [formData, setFormData] = useState({
     name: "",
     rent: "",
@@ -132,169 +134,150 @@ function CarManagement() {
     setEditingCar(null);
   };
 
-  const containerStyle = {
-    padding: "24px",
-    background: "#f5f7fb",
-    minHeight: "100vh"
-  };
+  const filteredCars = cars.filter(car => {
+    const matchesSearch = car.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         (car.category && car.category.toLowerCase().includes(searchTerm.toLowerCase()));
+    const matchesCategory = filterCategory === "all" || car.category === filterCategory;
+    return matchesSearch && matchesCategory;
+  });
 
-  const cardStyle = {
-    background: "#ffffff",
-    borderRadius: "12px",
-    padding: "24px",
-    marginBottom: "24px",
-    boxShadow: "0 4px 6px rgba(0, 0, 0, 0.05)",
-    border: "1px solid #e5e7eb"
-  };
-
-  const buttonStyle = {
-    background: "#2563eb",
-    color: "white",
-    border: "none",
-    padding: "12px 24px",
-    borderRadius: "8px",
-    fontSize: "14px",
-    fontWeight: "600",
-    cursor: "pointer",
-    marginRight: "8px",
-    transition: "background 0.3s ease"
-  };
-
-  const secondaryButtonStyle = {
-    ...buttonStyle,
-    background: "#6b7280"
-  };
-
-  const dangerButtonStyle = {
-    ...buttonStyle,
-    background: "#dc2626"
-  };
-
-  const inputStyle = {
-    width: "100%",
-    padding: "12px 16px",
-    border: "1px solid #d1d5db",
-    borderRadius: "8px",
-    fontSize: "14px",
-    marginBottom: "16px"
-  };
-
-  const labelStyle = {
-    display: "block",
-    marginBottom: "8px",
-    fontWeight: "600",
-    color: "#374151",
-    fontSize: "14px"
-  };
+  const availableCount = cars.filter(c => c.available !== false).length;
+  const unavailableCount = cars.filter(c => c.available === false).length;
 
   return (
-    <div style={containerStyle}>
-      <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "32px" }}>
+    <div className="car-management-page">
+      <div className="car-management-shell">
+        <section className="car-management-hero">
           <div>
-            <h1 style={{ margin: 0, marginBottom: "8px", color: "#1f2937", fontSize: "28px" }}>
-              Car Management
-            </h1>
-            <p style={{ margin: 0, color: "#6b7280", fontSize: "16px" }}>
-              Manage your fleet of rental cars
+            <p className="eyebrow">Fleet Management</p>
+            <h1>Car Management</h1>
+            <p className="subhead">
+              Add, edit, and manage your rental fleet across Tamil Nadu.
             </p>
           </div>
           <button
-            style={buttonStyle}
+            className="btn primary"
             onClick={() => setShowAddForm(true)}
           >
-            Add New Car
+            + Add New Car
           </button>
-        </div>
+        </section>
+
+        {/* Stats */}
+        <section className="car-management-stats">
+          <article className="car-stat-card">
+            <p>Total Cars</p>
+            <h3>{cars.length}</h3>
+            <span>In fleet</span>
+          </article>
+          <article className="car-stat-card highlight">
+            <p>Available</p>
+            <h3>{availableCount}</h3>
+            <span>Ready to rent</span>
+          </article>
+          <article className="car-stat-card">
+            <p>Unavailable</p>
+            <h3>{unavailableCount}</h3>
+            <span>Out of service</span>
+          </article>
+        </section>
 
         {message && (
-          <div style={{
-            background: message.includes("successfully") ? "#d1fae5" : "#fee2e2",
-            color: message.includes("successfully") ? "#065f46" : "#991b1b",
-            padding: "12px 16px",
-            borderRadius: "8px",
-            marginBottom: "24px",
-            border: `1px solid ${message.includes("successfully") ? "#a7f3d0" : "#fecaca"}`
-          }}>
+          <div className={`car-message ${message.includes("successfully") ? "success" : "error"}`}>
             {message}
           </div>
         )}
 
+        {/* Search and Filter */}
+        <section className="car-management-filters">
+          <input
+            type="text"
+            placeholder="Search cars by name or category..."
+            className="car-search-input"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          <select
+            className="car-filter-select"
+            value={filterCategory}
+            onChange={(e) => setFilterCategory(e.target.value)}
+          >
+            <option value="all">All Categories</option>
+            {categories.map(cat => (
+              <option key={cat} value={cat}>{cat}</option>
+            ))}
+          </select>
+        </section>
+
         {/* Add/Edit Form */}
         {showAddForm && (
-          <div style={cardStyle}>
-            <h3 style={{ marginTop: 0, color: "#111827", fontSize: "20px" }}>
-              {editingCar ? "Edit Car" : "Add New Car"}
-            </h3>
-            <form onSubmit={handleSubmit}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "20px" }}>
-                <div>
-                  <label style={labelStyle}>Car Name</label>
+          <div className="car-form-card">
+            <div className="car-form-header">
+              <h2>{editingCar ? "Edit Car" : "Add New Car"}</h2>
+              <button className="text-link" onClick={resetForm}>× Close</button>
+            </div>
+            <form onSubmit={handleSubmit} className="car-form">
+              <div className="car-form-grid">
+                <div className="car-form-group">
+                  <label>Car Name</label>
                   <input
                     type="text"
                     name="name"
-                    style={inputStyle}
                     value={formData.name}
                     onChange={handleInputChange}
                     required
                   />
                 </div>
-                <div>
-                  <label style={labelStyle}>Daily Rent ($)</label>
+                <div className="car-form-group">
+                  <label>Daily Rent (₹)</label>
                   <input
                     type="number"
                     name="rent"
-                    style={inputStyle}
                     value={formData.rent}
                     onChange={handleInputChange}
                     required
                   />
                 </div>
-                <div>
-                  <label style={labelStyle}>Top Speed (km/h)</label>
+                <div className="car-form-group">
+                  <label>Top Speed (km/h)</label>
                   <input
                     type="text"
                     name="topSpeed"
-                    style={inputStyle}
                     value={formData.topSpeed}
                     onChange={handleInputChange}
                   />
                 </div>
-                <div>
-                  <label style={labelStyle}>Mileage (km/l)</label>
+                <div className="car-form-group">
+                  <label>Mileage (km/l)</label>
                   <input
                     type="text"
                     name="mileage"
-                    style={inputStyle}
                     value={formData.mileage}
                     onChange={handleInputChange}
                   />
                 </div>
-                <div>
-                  <label style={labelStyle}>Seater</label>
+                <div className="car-form-group">
+                  <label>Seater</label>
                   <input
                     type="text"
                     name="seater"
-                    style={inputStyle}
                     value={formData.seater}
                     onChange={handleInputChange}
                   />
                 </div>
-                <div>
-                  <label style={labelStyle}>Image URL</label>
+                <div className="car-form-group">
+                  <label>Image URL</label>
                   <input
                     type="url"
                     name="image"
-                    style={inputStyle}
                     value={formData.image}
                     onChange={handleInputChange}
                   />
                 </div>
-                <div>
-                  <label style={labelStyle}>Category</label>
+                <div className="car-form-group">
+                  <label>Category</label>
                   <select
                     name="category"
-                    style={inputStyle}
                     value={formData.category}
                     onChange={handleInputChange}
                   >
@@ -303,11 +286,10 @@ function CarManagement() {
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label style={labelStyle}>Fuel Type</label>
+                <div className="car-form-group">
+                  <label>Fuel Type</label>
                   <select
                     name="fuelType"
-                    style={inputStyle}
                     value={formData.fuelType}
                     onChange={handleInputChange}
                   >
@@ -316,11 +298,10 @@ function CarManagement() {
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label style={labelStyle}>Transmission</label>
+                <div className="car-form-group">
+                  <label>Transmission</label>
                   <select
                     name="transmission"
-                    style={inputStyle}
                     value={formData.transmission}
                     onChange={handleInputChange}
                   >
@@ -329,65 +310,65 @@ function CarManagement() {
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label style={labelStyle}>Location</label>
+                <div className="car-form-group">
+                  <label>Location</label>
                   <input
                     type="text"
                     name="location"
-                    style={inputStyle}
                     value={formData.location}
                     onChange={handleInputChange}
+                    placeholder="e.g., Coimbatore, Tamil Nadu"
                   />
                 </div>
               </div>
-              <div>
-                <label style={labelStyle}>Description</label>
+              <div className="car-form-group full-width">
+                <label>Description</label>
                 <textarea
                   name="description"
-                  style={{...inputStyle, height: "100px", resize: "vertical"}}
+                  rows="4"
                   value={formData.description}
                   onChange={handleInputChange}
                 />
               </div>
-              <div>
-                <label style={labelStyle}>Features</label>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "8px" }}>
+              <div className="car-form-group full-width">
+                <label>Features</label>
+                <div className="car-features-grid">
                   {features.map(feature => (
-                    <label key={feature} style={{ display: "flex", alignItems: "center", cursor: "pointer" }}>
+                    <label key={feature} className="car-feature-checkbox">
                       <input
                         type="checkbox"
                         name="features"
                         value={feature}
                         checked={formData.features.includes(feature)}
                         onChange={handleInputChange}
-                        style={{ marginRight: "8px" }}
                       />
-                      {feature}
+                      <span>{feature}</span>
                     </label>
                   ))}
                 </div>
               </div>
-              <div style={{ display: "flex", alignItems: "center", marginTop: "16px" }}>
-                <input
-                  type="checkbox"
-                  name="available"
-                  checked={formData.available}
-                  onChange={handleInputChange}
-                  style={{ marginRight: "8px" }}
-                />
-                <label style={{ cursor: "pointer" }}>Available for rent</label>
+              <div className="car-form-group full-width">
+                <label className="car-checkbox-label">
+                  <input
+                    type="checkbox"
+                    name="available"
+                    checked={formData.available}
+                    onChange={handleInputChange}
+                  />
+                  <span>Available for rent</span>
+                </label>
               </div>
-              <div style={{ marginTop: "24px" }}>
+              <div className="car-form-actions">
                 <button
                   type="submit"
-                  style={buttonStyle}
+                  className="btn primary"
                   disabled={loading}
                 >
                   {loading ? "Saving..." : editingCar ? "Update Car" : "Add Car"}
                 </button>
                 <button
                   type="button"
-                  style={secondaryButtonStyle}
+                  className="btn secondary"
                   onClick={resetForm}
                 >
                   Cancel
@@ -398,114 +379,96 @@ function CarManagement() {
         )}
 
         {/* Cars Grid */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(350px, 1fr))", gap: "24px" }}>
-          {cars.map(car => (
-            <div key={car._id} style={cardStyle}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "16px" }}>
-                <div>
-                  <h3 style={{ margin: 0, color: "#111827", fontSize: "18px" }}>{car.name}</h3>
-                  <p style={{ margin: "4px 0", color: "#6b7280", fontSize: "14px" }}>{car.category}</p>
+        <section className="car-management-grid">
+          {filteredCars.length > 0 ? (
+            filteredCars.map(car => (
+              <div key={car._id} className="car-card">
+                <div className="car-card-header">
+                  <div>
+                    <h3>{car.name}</h3>
+                    <p>{car.category || "Economy"}</p>
+                  </div>
+                  <span className={`car-status-badge ${car.available !== false ? "available" : "unavailable"}`}>
+                    {car.available !== false ? "Available" : "Unavailable"}
+                  </span>
                 </div>
-                <span style={{
-                  background: car.available ? "#d1fae5" : "#fee2e2",
-                  color: car.available ? "#065f46" : "#991b1b",
-                  padding: "4px 8px",
-                  borderRadius: "4px",
-                  fontSize: "12px",
-                  fontWeight: "600"
-                }}>
-                  {car.available ? "Available" : "Unavailable"}
-                </span>
+                
+                {car.image && (
+                  <img
+                    src={car.image}
+                    alt={car.name}
+                    className="car-card-image"
+                  />
+                )}
+                
+                <div className="car-card-details">
+                  <div className="car-detail-row">
+                    <span>Daily Rent:</span>
+                    <strong>₹{car.rent}</strong>
+                  </div>
+                  <div className="car-detail-row">
+                    <span>Seats:</span>
+                    <span>{car.seater}</span>
+                  </div>
+                  {car.topSpeed && (
+                    <div className="car-detail-row">
+                      <span>Top Speed:</span>
+                      <span>{car.topSpeed}</span>
+                    </div>
+                  )}
+                  {car.mileage && (
+                    <div className="car-detail-row">
+                      <span>Mileage:</span>
+                      <span>{car.mileage} km/l</span>
+                    </div>
+                  )}
+                  {car.fuelType && (
+                    <div className="car-detail-row">
+                      <span>Fuel:</span>
+                      <span>{car.fuelType}</span>
+                    </div>
+                  )}
+                  {car.location && (
+                    <div className="car-detail-row">
+                      <span>Location:</span>
+                      <span>{car.location}</span>
+                    </div>
+                  )}
+                </div>
+                
+                {car.features && car.features.length > 0 && (
+                  <div className="car-features-list">
+                    <p>Features:</p>
+                    <div className="car-features-tags">
+                      {car.features.map((feature, index) => (
+                        <span key={index} className="car-feature-tag">{feature}</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                
+                <div className="car-card-actions">
+                  <button
+                    className="btn tertiary"
+                    onClick={() => handleEdit(car)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    className="btn danger"
+                    onClick={() => handleDelete(car._id)}
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
-              
-              {car.image && (
-                <img
-                  src={car.image}
-                  alt={car.name}
-                  style={{
-                    width: "100%",
-                    height: "200px",
-                    objectFit: "cover",
-                    borderRadius: "8px",
-                    marginBottom: "16px"
-                  }}
-                />
-              )}
-              
-              <div style={{ marginBottom: "16px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                  <span style={{ color: "#6b7280", fontSize: "14px" }}>Daily Rent:</span>
-                  <span style={{ fontWeight: "600", color: "#111827" }}>${car.rent}</span>
-                </div>
-                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                  <span style={{ color: "#6b7280", fontSize: "14px" }}>Seats:</span>
-                  <span style={{ color: "#111827" }}>{car.seater}</span>
-                </div>
-                {car.topSpeed && (
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                    <span style={{ color: "#6b7280", fontSize: "14px" }}>Top Speed:</span>
-                    <span style={{ color: "#111827" }}>{car.topSpeed} km/h</span>
-                  </div>
-                )}
-                {car.mileage && (
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                    <span style={{ color: "#6b7280", fontSize: "14px" }}>Mileage:</span>
-                    <span style={{ color: "#111827" }}>{car.mileage} km/l</span>
-                  </div>
-                )}
-                {car.fuelType && (
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                    <span style={{ color: "#6b7280", fontSize: "14px" }}>Fuel Type:</span>
-                    <span style={{ color: "#111827" }}>{car.fuelType}</span>
-                  </div>
-                )}
-                {car.location && (
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-                    <span style={{ color: "#6b7280", fontSize: "14px" }}>Location:</span>
-                    <span style={{ color: "#111827" }}>{car.location}</span>
-                  </div>
-                )}
-              </div>
-              
-              {car.features && car.features.length > 0 && (
-                <div style={{ marginBottom: "16px" }}>
-                  <p style={{ margin: "0 0 8px 0", color: "#6b7280", fontSize: "14px", fontWeight: "600" }}>Features:</p>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
-                    {car.features.map((feature, index) => (
-                      <span
-                        key={index}
-                        style={{
-                          background: "#f3f4f6",
-                          color: "#374151",
-                          padding: "2px 6px",
-                          borderRadius: "4px",
-                          fontSize: "12px"
-                        }}
-                      >
-                        {feature}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              
-              <div style={{ display: "flex", gap: "8px" }}>
-                <button
-                  style={buttonStyle}
-                  onClick={() => handleEdit(car)}
-                >
-                  Edit
-                </button>
-                <button
-                  style={dangerButtonStyle}
-                  onClick={() => handleDelete(car._id)}
-                >
-                  Delete
-                </button>
-              </div>
+            ))
+          ) : (
+            <div className="car-empty-state">
+              <p>No cars found matching your criteria.</p>
             </div>
-          ))}
-        </div>
+          )}
+        </section>
       </div>
     </div>
   );

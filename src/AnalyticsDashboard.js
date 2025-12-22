@@ -5,11 +5,16 @@ function AnalyticsDashboard() {
   const [analytics, setAnalytics] = useState({
     totalBookings: 0,
     totalRevenue: 0,
+    paidRevenue: 0,
+    advanceCollected: 0,
     activeBookings: 0,
+    completedBookings: 0,
+    pendingBookings: 0,
     totalCars: 0,
     monthlyBookings: [],
     popularCars: [],
-    revenueByMonth: []
+    revenueByMonth: [],
+    avgDuration: 0
   });
   const [loading, setLoading] = useState(true);
   const [dateRange, setDateRange] = useState("30"); // days
@@ -32,13 +37,24 @@ function AnalyticsDashboard() {
       // Calculate analytics
       const totalBookings = bookings.length;
       const activeBookings = bookings.filter(b => b.status === "confirmed").length;
+      const completedBookings = bookings.filter(b => b.status === "completed").length;
+      const pendingBookings = bookings.filter(b => b.status === "pending" && !b.adminApproved).length;
       const totalCars = cars.length;
       
-      // Calculate total revenue (assuming $50 base rate per day)
+      // Calculate total revenue using actual booking amounts
       const totalRevenue = bookings.reduce((sum, booking) => {
-        const days = Math.ceil((new Date(booking.toDate) - new Date(booking.fromDate)) / (1000 * 60 * 60 * 24));
-        return sum + (days * 50); // $50 per day
+        return sum + (booking.totalAmount || 0);
       }, 0);
+      
+      // Calculate paid revenue (advance + full payments)
+      const paidRevenue = bookings
+        .filter(b => b.paymentStatus === "advance_paid" || b.paymentStatus === "fully_paid")
+        .reduce((sum, booking) => sum + (booking.totalAmount || 0), 0);
+      
+      // Calculate advance payments collected
+      const advanceCollected = bookings
+        .filter(b => b.paymentStatus === "advance_paid" || b.paymentStatus === "fully_paid")
+        .reduce((sum, booking) => sum + (booking.advanceAmount || 0), 0);
 
       // Popular cars
       const carBookings = {};
@@ -55,7 +71,7 @@ function AnalyticsDashboard() {
       for (let i = 5; i >= 0; i--) {
         const date = new Date();
         date.setMonth(date.getMonth() - i);
-        const month = date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+        const month = date.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
         const monthBookings = bookings.filter(booking => {
           const bookingDate = new Date(booking.createdAt);
           return bookingDate.getMonth() === date.getMonth() && bookingDate.getFullYear() === date.getFullYear();
@@ -63,30 +79,41 @@ function AnalyticsDashboard() {
         monthlyBookings.push({ month, bookings: monthBookings });
       }
 
-      // Revenue by month
+      // Revenue by month (using actual booking amounts)
       const revenueByMonth = [];
       for (let i = 5; i >= 0; i--) {
         const date = new Date();
         date.setMonth(date.getMonth() - i);
-        const month = date.toLocaleDateString("en-US", { month: "short", year: "numeric" });
+        const month = date.toLocaleDateString("en-IN", { month: "short", year: "numeric" });
         const monthRevenue = bookings.filter(booking => {
           const bookingDate = new Date(booking.createdAt);
           return bookingDate.getMonth() === date.getMonth() && bookingDate.getFullYear() === date.getFullYear();
         }).reduce((sum, booking) => {
-          const days = Math.ceil((new Date(booking.toDate) - new Date(booking.fromDate)) / (1000 * 60 * 60 * 24));
-          return sum + (days * 50);
+          return sum + (booking.totalAmount || 0);
         }, 0);
         revenueByMonth.push({ month, revenue: monthRevenue });
       }
 
+      // Calculate average booking duration
+      const totalDays = bookings.reduce((sum, booking) => {
+        const days = Math.ceil((new Date(booking.toDate) - new Date(booking.fromDate)) / (1000 * 60 * 60 * 24));
+        return sum + Math.max(days, 1);
+      }, 0);
+      const avgDuration = totalBookings > 0 ? (totalDays / totalBookings).toFixed(1) : 0;
+
       setAnalytics({
         totalBookings,
         totalRevenue,
+        paidRevenue,
+        advanceCollected,
         activeBookings,
+        completedBookings,
+        pendingBookings,
         totalCars,
         monthlyBookings,
         popularCars,
-        revenueByMonth
+        revenueByMonth,
+        avgDuration
       });
     } catch (error) {
       console.error("Error fetching analytics:", error);
@@ -94,43 +121,11 @@ function AnalyticsDashboard() {
     setLoading(false);
   };
 
-  const containerStyle = {
-    padding: "24px",
-    background: "#f5f7fb",
-    minHeight: "100vh"
-  };
-
-  const cardStyle = {
-    background: "#ffffff",
-    borderRadius: "12px",
-    padding: "24px",
-    marginBottom: "24px",
-    boxShadow: "0 4px 6px rgba(0, 0, 0, 0.05)",
-    border: "1px solid #e5e7eb"
-  };
-
-  const statCardStyle = {
-    background: "#ffffff",
-    borderRadius: "12px",
-    padding: "24px",
-    boxShadow: "0 4px 6px rgba(0, 0, 0, 0.05)",
-    border: "1px solid #e5e7eb",
-    textAlign: "center"
-  };
-
-  const inputStyle = {
-    padding: "8px 12px",
-    border: "1px solid #d1d5db",
-    borderRadius: "6px",
-    fontSize: "14px",
-    marginBottom: "16px"
-  };
-
   if (loading) {
     return (
-      <div style={containerStyle}>
-        <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
-          <div style={{ textAlign: "center", padding: "40px" }}>
+      <div className="analytics-page">
+        <div className="analytics-shell">
+          <div style={{ textAlign: "center", padding: "60px 20px" }}>
             <p style={{ color: "#6b7280", fontSize: "16px" }}>Loading analytics...</p>
           </div>
         </div>
@@ -139,19 +134,18 @@ function AnalyticsDashboard() {
   }
 
   return (
-    <div style={containerStyle}>
-      <div style={{ maxWidth: "1200px", margin: "0 auto" }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "32px" }}>
+    <div className="analytics-page">
+      <div className="analytics-shell">
+        <section className="analytics-hero">
           <div>
-            <h1 style={{ margin: 0, marginBottom: "8px", color: "#1f2937", fontSize: "28px" }}>
-              Analytics Dashboard
-            </h1>
-            <p style={{ margin: 0, color: "#6b7280", fontSize: "16px" }}>
-              Business insights and performance metrics
+            <p className="eyebrow">Business Intelligence</p>
+            <h1>Analytics Dashboard</h1>
+            <p className="subhead">
+              Track performance, revenue, and fleet utilization across Tamil Nadu operations.
             </p>
           </div>
           <select
-            style={inputStyle}
+            className="analytics-date-select"
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value)}
           >
@@ -160,72 +154,76 @@ function AnalyticsDashboard() {
             <option value="90">Last 90 days</option>
             <option value="365">Last year</option>
           </select>
-        </div>
+        </section>
 
         {/* Key Metrics */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(250px, 1fr))", gap: "24px", marginBottom: "32px" }}>
-          <div style={statCardStyle}>
-            <div style={{ color: "#2563eb", fontSize: "32px", fontWeight: "bold", marginBottom: "8px" }}>
-              {analytics.totalBookings}
-            </div>
-            <div style={{ color: "#6b7280", fontSize: "14px", fontWeight: "600" }}>
-              Total Bookings
-            </div>
-          </div>
-          <div style={statCardStyle}>
-            <div style={{ color: "#059669", fontSize: "32px", fontWeight: "bold", marginBottom: "8px" }}>
-              ${analytics.totalRevenue.toLocaleString()}
-            </div>
-            <div style={{ color: "#6b7280", fontSize: "14px", fontWeight: "600" }}>
-              Total Revenue
-            </div>
-          </div>
-          <div style={statCardStyle}>
-            <div style={{ color: "#d97706", fontSize: "32px", fontWeight: "bold", marginBottom: "8px" }}>
-              {analytics.activeBookings}
-            </div>
-            <div style={{ color: "#6b7280", fontSize: "14px", fontWeight: "600" }}>
-              Active Bookings
-            </div>
-          </div>
-          <div style={statCardStyle}>
-            <div style={{ color: "#7c3aed", fontSize: "32px", fontWeight: "bold", marginBottom: "8px" }}>
-              {analytics.totalCars}
-            </div>
-            <div style={{ color: "#6b7280", fontSize: "14px", fontWeight: "600" }}>
-              Total Cars
-            </div>
-          </div>
-        </div>
+        <section className="analytics-stats-grid">
+          <article className="analytics-stat-card highlight">
+            <p>Total Revenue</p>
+            <h3>₹{analytics.totalRevenue.toLocaleString('en-IN')}</h3>
+            <span>All-time bookings</span>
+          </article>
+          <article className="analytics-stat-card highlight">
+            <p>Paid Revenue</p>
+            <h3>₹{analytics.paidRevenue.toLocaleString('en-IN')}</h3>
+            <span>Confirmed payments</span>
+          </article>
+          <article className="analytics-stat-card">
+            <p>Total Bookings</p>
+            <h3>{analytics.totalBookings}</h3>
+            <span>All bookings</span>
+          </article>
+          <article className="analytics-stat-card">
+            <p>Active Trips</p>
+            <h3>{analytics.activeBookings}</h3>
+            <span>Currently on road</span>
+          </article>
+          <article className="analytics-stat-card">
+            <p>Completed Trips</p>
+            <h3>{analytics.completedBookings}</h3>
+            <span>Finished bookings</span>
+          </article>
+          <article className="analytics-stat-card">
+            <p>Pending Approvals</p>
+            <h3>{analytics.pendingBookings}</h3>
+            <span>Requires attention</span>
+          </article>
+          <article className="analytics-stat-card">
+            <p>Advance Collected</p>
+            <h3>₹{analytics.advanceCollected.toLocaleString('en-IN')}</h3>
+            <span>Advance payments</span>
+          </article>
+          <article className="analytics-stat-card">
+            <p>Fleet Size</p>
+            <h3>{analytics.totalCars}</h3>
+            <span>Available vehicles</span>
+          </article>
+        </section>
 
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px", marginBottom: "32px" }}>
+        <section className="analytics-charts-section">
           {/* Monthly Bookings Chart */}
-          <div style={cardStyle}>
-            <h3 style={{ marginTop: 0, color: "#111827", fontSize: "18px", marginBottom: "20px" }}>
-              Bookings Trend (Last 6 Months)
-            </h3>
-            <div style={{ height: "300px", display: "flex", alignItems: "end", justifyContent: "space-between", gap: "8px" }}>
+          <div className="analytics-chart-card">
+            <div className="analytics-chart-header">
+              <div>
+                <p className="eyebrow">Trend Analysis</p>
+                <h2>Bookings Trend (Last 6 Months)</h2>
+              </div>
+            </div>
+            <div className="analytics-chart-container">
               {analytics.monthlyBookings.map((item, index) => {
-                const maxBookings = Math.max(...analytics.monthlyBookings.map(m => m.bookings));
-                const height = maxBookings > 0 ? (item.bookings / maxBookings) * 250 : 0;
+                const maxBookings = Math.max(...analytics.monthlyBookings.map(m => m.bookings), 1);
+                const height = maxBookings > 0 ? (item.bookings / maxBookings) * 280 : 0;
                 return (
-                  <div key={index} style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: 1 }}>
+                  <div key={index} className="analytics-chart-bar">
                     <div
+                      className="analytics-bar-fill"
                       style={{
-                        width: "100%",
                         height: `${height}px`,
-                        background: "linear-gradient(to top, #2563eb, #3b82f6)",
-                        borderRadius: "4px 4px 0 0",
-                        marginBottom: "8px",
-                        minHeight: "4px"
+                        background: "linear-gradient(to top, #1f5eff, #6c8cff)",
                       }}
                     />
-                    <div style={{ fontSize: "12px", color: "#6b7280", textAlign: "center" }}>
-                      {item.month}
-                    </div>
-                    <div style={{ fontSize: "14px", fontWeight: "600", color: "#111827" }}>
-                      {item.bookings}
-                    </div>
+                    <div className="analytics-bar-label">{item.month}</div>
+                    <div className="analytics-bar-value">{item.bookings}</div>
                   </div>
                 );
               })}
@@ -233,101 +231,98 @@ function AnalyticsDashboard() {
           </div>
 
           {/* Revenue Chart */}
-          <div style={cardStyle}>
-            <h3 style={{ marginTop: 0, color: "#111827", fontSize: "18px", marginBottom: "20px" }}>
-              Revenue Trend (Last 6 Months)
-            </h3>
-            <div style={{ height: "300px", display: "flex", alignItems: "end", justifyContent: "space-between", gap: "8px" }}>
+          <div className="analytics-chart-card">
+            <div className="analytics-chart-header">
+              <div>
+                <p className="eyebrow">Revenue Analysis</p>
+                <h2>Revenue Trend (Last 6 Months)</h2>
+              </div>
+            </div>
+            <div className="analytics-chart-container">
               {analytics.revenueByMonth.map((item, index) => {
-                const maxRevenue = Math.max(...analytics.revenueByMonth.map(m => m.revenue));
-                const height = maxRevenue > 0 ? (item.revenue / maxRevenue) * 250 : 0;
+                const maxRevenue = Math.max(...analytics.revenueByMonth.map(m => m.revenue), 1);
+                const height = maxRevenue > 0 ? (item.revenue / maxRevenue) * 280 : 0;
                 return (
-                  <div key={index} style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: 1 }}>
+                  <div key={index} className="analytics-chart-bar">
                     <div
+                      className="analytics-bar-fill"
                       style={{
-                        width: "100%",
                         height: `${height}px`,
-                        background: "linear-gradient(to top, #059669, #10b981)",
-                        borderRadius: "4px 4px 0 0",
-                        marginBottom: "8px",
-                        minHeight: "4px"
+                        background: "linear-gradient(to top, #10b981, #34d399)",
                       }}
                     />
-                    <div style={{ fontSize: "12px", color: "#6b7280", textAlign: "center" }}>
-                      {item.month}
-                    </div>
-                    <div style={{ fontSize: "14px", fontWeight: "600", color: "#111827" }}>
-                      ${item.revenue.toLocaleString()}
-                    </div>
+                    <div className="analytics-bar-label">{item.month}</div>
+                    <div className="analytics-bar-value">₹{item.revenue.toLocaleString('en-IN')}</div>
                   </div>
                 );
               })}
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Popular Cars */}
-        <div style={cardStyle}>
-          <h3 style={{ marginTop: 0, color: "#111827", fontSize: "18px", marginBottom: "20px" }}>
-            Most Popular Cars
-          </h3>
-          <div style={{ display: "grid", gap: "16px" }}>
-            {analytics.popularCars.map((car, index) => (
-              <div key={index} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px", background: "#f9fafb", borderRadius: "8px" }}>
-                <div>
-                  <div style={{ fontWeight: "600", color: "#111827", fontSize: "16px" }}>
-                    #{index + 1} {car.name}
+        <section className="analytics-insights-section">
+          {/* Popular Cars */}
+          <div className="analytics-insight-card">
+            <div className="analytics-chart-header">
+              <div>
+                <p className="eyebrow">Fleet Performance</p>
+                <h2>Most Popular Cars</h2>
+              </div>
+            </div>
+            <div className="analytics-popular-cars">
+              {analytics.popularCars.length > 0 ? (
+                analytics.popularCars.map((car, index) => (
+                  <div key={index} className="analytics-popular-car-item">
+                    <div className="analytics-car-rank">#{index + 1}</div>
+                    <div className="analytics-car-info">
+                      <h3>{car.name}</h3>
+                      <p>{car.bookings} booking{car.bookings !== 1 ? 's' : ''}</p>
+                    </div>
+                    <div className="analytics-car-badge">{car.bookings}</div>
                   </div>
-                  <div style={{ color: "#6b7280", fontSize: "14px" }}>
-                    {car.bookings} booking{car.bookings !== 1 ? 's' : ''}
-                  </div>
-                </div>
-                <div style={{ background: "#e5e7eb", borderRadius: "50%", width: "40px", height: "40px", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: "bold", color: "#374151" }}>
-                  {car.bookings}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Quick Stats */}
-        <div style={cardStyle}>
-          <h3 style={{ marginTop: 0, color: "#111827", fontSize: "18px", marginBottom: "20px" }}>
-            Quick Statistics
-          </h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "20px" }}>
-            <div>
-              <div style={{ color: "#6b7280", fontSize: "14px", marginBottom: "4px" }}>Average Booking Duration</div>
-              <div style={{ fontSize: "24px", fontWeight: "bold", color: "#111827" }}>
-                {analytics.totalBookings > 0 ? Math.round(analytics.totalRevenue / analytics.totalBookings / 50) : 0} days
-              </div>
-            </div>
-            <div>
-              <div style={{ color: "#6b7280", fontSize: "14px", marginBottom: "4px" }}>Average Revenue per Booking</div>
-              <div style={{ fontSize: "24px", fontWeight: "bold", color: "#111827" }}>
-                ${analytics.totalBookings > 0 ? Math.round(analytics.totalRevenue / analytics.totalBookings) : 0}
-              </div>
-            </div>
-            <div>
-              <div style={{ color: "#6b7280", fontSize: "14px", marginBottom: "4px" }}>Booking Success Rate</div>
-              <div style={{ fontSize: "24px", fontWeight: "bold", color: "#111827" }}>
-                {analytics.totalBookings > 0 ? Math.round((analytics.activeBookings / analytics.totalBookings) * 100) : 0}%
-              </div>
-            </div>
-            <div>
-              <div style={{ color: "#6b7280", fontSize: "14px", marginBottom: "4px" }}>Cars Utilization Rate</div>
-              <div style={{ fontSize: "24px", fontWeight: "bold", color: "#111827" }}>
-                {analytics.totalCars > 0 ? Math.round((analytics.activeBookings / analytics.totalCars) * 100) : 0}%
-              </div>
+                ))
+              ) : (
+                <p style={{ textAlign: "center", color: "#6b7280", padding: "20px" }}>No booking data available</p>
+              )}
             </div>
           </div>
-        </div>
+
+          {/* Quick Stats */}
+          <div className="analytics-insight-card">
+            <div className="analytics-chart-header">
+              <div>
+                <p className="eyebrow">Performance Metrics</p>
+                <h2>Key Statistics</h2>
+              </div>
+            </div>
+            <div className="analytics-quick-stats">
+              <div className="analytics-quick-stat">
+                <p className="label">Average Booking Duration</p>
+                <h3>{analytics.avgDuration} days</h3>
+              </div>
+              <div className="analytics-quick-stat">
+                <p className="label">Avg Revenue per Booking</p>
+                <h3>₹{analytics.totalBookings > 0 ? Math.round(analytics.totalRevenue / analytics.totalBookings).toLocaleString('en-IN') : 0}</h3>
+              </div>
+              <div className="analytics-quick-stat">
+                <p className="label">Completion Rate</p>
+                <h3>{analytics.totalBookings > 0 ? Math.round((analytics.completedBookings / analytics.totalBookings) * 100) : 0}%</h3>
+              </div>
+              <div className="analytics-quick-stat">
+                <p className="label">Fleet Utilization</p>
+                <h3>{analytics.totalCars > 0 ? Math.round((analytics.activeBookings / analytics.totalCars) * 100) : 0}%</h3>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </div>
   );
 }
 
 export default AnalyticsDashboard;
+
+
 
 
 

@@ -72,88 +72,159 @@ function AdminProfile() {
   };
 
   return (
-    <div style={{ padding: "24px", background: "#f5f7fb", minHeight: "100vh" }}>
-      <div style={{ maxWidth: 800, margin: "0 auto" }}>
-        <h1 style={{ marginTop: 0, color: "#111827" }}>Admin Profile</h1>
+    <div className="admin-profile-page">
+      <div className="admin-profile-shell">
+        <section className="admin-profile-hero">
+          <div>
+            <p className="eyebrow">Account Settings</p>
+            <h1>Admin Profile</h1>
+            <p className="subhead">
+              Manage your administrator account details and preferences.
+            </p>
+          </div>
+        </section>
 
-        <section style={{ background: "#ffffff", border: "1px solid #e5e7eb", borderRadius: 12, padding: 16, boxShadow: "0 8px 20px rgba(2,6,23,0.06)" }}>
-          {loading ? (
-            <div style={{ color: "#6b7280" }}>Loading...</div>
-          ) : (
-            <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }}>
-              {message && <div style={{ color: "#065f46" }}>{message}</div>}
-              {error && <div style={{ color: "#b91c1c" }}>{error}</div>}
-
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 2fr", gap: 12, alignItems: "center" }}>
-                <label style={{ fontWeight: 600, color: "#374151" }}>Role</label>
-                <div>Administrator</div>
-
-                <label style={{ fontWeight: 600, color: "#374151" }}>Photo</label>
-                <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <div style={{ width: 64, height: 64, borderRadius: "50%", overflow: "hidden", background: "#f3f4f6", border: "1px solid #e5e7eb" }}>
-                    {formData.avatar ? (
-                      <img src={formData.avatar} alt="Avatar" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : (
-                      <div style={{ width: "100%", height: "100%", display: "grid", placeItems: "center", color: "#9ca3af", fontSize: 12 }}>No photo</div>
-                    )}
-                  </div>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button type="button" onClick={onPickFile} style={{ padding: "8px 12px", background: "#111827", color: "#fff", border: "none", borderRadius: 8, cursor: "pointer" }}>Upload</button>
-                    {formData.avatar && (
-                      <button type="button" onClick={() => setFormData((p) => ({ ...p, avatar: "" }))} style={{ padding: "8px 12px", background: "#ef4444", color: "#fff", border: "none", borderRadius: 8, cursor: "pointer" }}>Remove</button>
-                    )}
-                  </div>
+        {loading ? (
+          <div className="admin-profile-loading">
+            <p>Loading profile...</p>
+          </div>
+        ) : (
+          <>
+            {/* Profile Info Card */}
+            <section className="admin-profile-info-card">
+              <div className="admin-profile-avatar-section">
+                <div className="admin-profile-avatar-wrapper">
+                  {formData.avatar ? (
+                    <img src={formData.avatar} alt="Avatar" className="admin-profile-avatar" />
+                  ) : (
+                    <div className="admin-profile-avatar-placeholder">
+                      <span>{formData.name ? formData.name.charAt(0).toUpperCase() : "A"}</span>
+                    </div>
+                  )}
+                </div>
+                <div className="admin-profile-avatar-actions">
+                  <button type="button" className="btn tertiary" onClick={onPickFile}>
+                    Upload Photo
+                  </button>
+                  {formData.avatar && (
+                    <button 
+                      type="button" 
+                      className="btn danger" 
+                      onClick={() => setFormData((p) => ({ ...p, avatar: "" }))}
+                    >
+                      Remove
+                    </button>
+                  )}
                   <input ref={fileInputRef} type="file" accept="image/*" onChange={onFileChange} style={{ display: "none" }} />
                 </div>
-
-                <label htmlFor="name" style={{ fontWeight: 600, color: "#374151" }}>Name</label>
-                <input
-                  id="name"
-                  name="name"
-                  type="text"
-                  value={formData.name}
-                  onChange={handleChange}
-                  placeholder="Mounith D"
-                  style={{ padding: 10, borderRadius: 10, border: "1px solid #e5e7eb" }}
-                  required
-                />
-
-                <label htmlFor="email" style={{ fontWeight: 600, color: "#374151" }}>Email</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  value={formData.email}
-                  onChange={handleChange}
-                  placeholder="mounithd7@gmail.com"
-                  style={{ padding: 10, borderRadius: 10, border: "1px solid #e5e7eb" }}
-                  required
-                />
-
-                <label htmlFor="phone" style={{ fontWeight: 600, color: "#374151" }}>Phone</label>
-                <input
-                  id="phone"
-                  name="phone"
-                  type="text"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  placeholder="6383835739"
-                  style={{ padding: 10, borderRadius: 10, border: "1px solid #e5e7eb" }}
-                />
               </div>
 
-              <div style={{ display: "flex", gap: 10, justifyContent: "flex-end", marginTop: 8 }}>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  style={{ padding: 12, background: "#2563eb", color: "#fff", border: "none", borderRadius: 10, fontWeight: 700, cursor: "pointer" }}
-                >
-                  {saving ? "Saving..." : "Save Changes"}
-                </button>
+              <div className="admin-profile-role-badge">
+                <span className="pill">Administrator</span>
+                <p>Full system access and management privileges</p>
               </div>
-            </form>
-          )}
-        </section>
+            </section>
+
+            {/* Profile Form */}
+            <section className="admin-profile-form-card">
+              <div className="admin-profile-form-header">
+                <h2>Profile Information</h2>
+                <p>Update your personal details and contact information</p>
+              </div>
+
+              {message && (
+                <div className="admin-profile-message success">
+                  {message}
+                </div>
+              )}
+              {error && (
+                <div className="admin-profile-message error">
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} className="admin-profile-form">
+                <div className="admin-profile-form-grid">
+                  <div className="admin-profile-form-group">
+                    <label htmlFor="name">Full Name</label>
+                    <input
+                      id="name"
+                      name="name"
+                      type="text"
+                      value={formData.name}
+                      onChange={handleChange}
+                      placeholder="Enter your full name"
+                      required
+                    />
+                  </div>
+
+                  <div className="admin-profile-form-group">
+                    <label htmlFor="email">Email Address</label>
+                    <input
+                      id="email"
+                      name="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      placeholder="admin@carrentals.in"
+                      required
+                    />
+                  </div>
+
+                  <div className="admin-profile-form-group">
+                    <label htmlFor="phone">Phone Number</label>
+                    <input
+                      id="phone"
+                      name="phone"
+                      type="tel"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      placeholder="+91 90000 00000"
+                    />
+                  </div>
+                </div>
+
+                <div className="admin-profile-form-actions">
+                  <button
+                    type="submit"
+                    className="btn primary"
+                    disabled={saving}
+                  >
+                    {saving ? "Saving Changes..." : "Save Changes"}
+                  </button>
+                </div>
+              </form>
+            </section>
+
+            {/* Account Security Info */}
+            <section className="admin-profile-security-card">
+              <div className="admin-profile-security-header">
+                <h2>Account Security</h2>
+                <p>Manage your account security settings</p>
+              </div>
+              <div className="admin-profile-security-info">
+                <div className="admin-security-item">
+                  <div>
+                    <h3>Password</h3>
+                    <p>Last changed: Recently</p>
+                  </div>
+                  <button className="btn secondary" disabled>
+                    Change Password
+                  </button>
+                </div>
+                <div className="admin-security-item">
+                  <div>
+                    <h3>Two-Factor Authentication</h3>
+                    <p>Add an extra layer of security to your account</p>
+                  </div>
+                  <button className="btn secondary" disabled>
+                    Enable 2FA
+                  </button>
+                </div>
+              </div>
+            </section>
+          </>
+        )}
       </div>
     </div>
   );

@@ -23,6 +23,31 @@ const carSchema = new mongoose.Schema({
     trim: true,
     maxlength: [50, 'Mileage cannot exceed 50 characters']
   },
+  currentMileage: {
+    type: Number,
+    default: 0,
+    min: [0, 'Mileage cannot be negative']
+  },
+  fuelLevel: {
+    type: Number,
+    min: [0, 'Fuel level cannot be negative'],
+    max: [100, 'Fuel level cannot exceed 100%'],
+    default: 100
+  },
+  healthStatus: {
+    engine: { type: String, enum: ['excellent', 'good', 'needs_maintenance', 'warning'], default: 'excellent' },
+    tires: { type: String, enum: ['excellent', 'good', 'needs_maintenance', 'warning'], default: 'excellent' },
+    battery: { type: String, enum: ['excellent', 'good', 'needs_maintenance', 'warning'], default: 'excellent' },
+    lastCheck: { type: Date, default: Date.now }
+  },
+  nextMaintenance: {
+    type: Date,
+    default: () => new Date(+new Date() + 90*24*60*60*1000) // Default to 90 days from now
+  },
+  isAvailable: {
+    type: Boolean,
+    default: true
+  },
   seater: { 
     type: String, 
     trim: true,
@@ -33,9 +58,18 @@ const carSchema = new mongoose.Schema({
     trim: true,
     validate: {
       validator: function(v) {
-        return !v || /^(https?:\/\/.+\.(jpg|jpeg|png|gif|webp|avif)|data:image\/[a-z]+;base64,|\/image\/.+\.(jpg|jpeg|png|gif|webp|avif))$/i.test(v);
+        if (!v || v.trim() === '') return true; // Allow empty values
+        const value = String(v).trim();
+        // Check for HTTP/HTTPS URLs with image extensions
+        if (/^https?:\/\/.+\.(jpg|jpeg|png|gif|webp|avif)(\?.*)?$/i.test(value)) return true;
+        // Check for base64 data URLs (data:image/[type];base64,[data])
+        // Matches: data:image/jpeg;base64,/9j/4AA... or data:image/png;base64,iVBORw0KG...
+        if (/^data:image\/(jpeg|jpg|png|gif|webp|avif);base64,.+$/i.test(value)) return true;
+        // Check for local paths with image extensions
+        if (/^\/image\/.+\.(jpg|jpeg|png|gif|webp|avif)(\?.*)?$/i.test(value)) return true;
+        return false;
       },
-      message: 'Image must be a valid URL or local path ending with jpg, jpeg, png, gif, webp, or avif'
+      message: 'Image must be a valid URL, base64 data URL (data:image/[type];base64,[data]), or local path ending with jpg, jpeg, png, gif, webp, or avif'
     }
   },
   description: { 
@@ -47,6 +81,16 @@ const carSchema = new mongoose.Schema({
     type: String, 
     enum: ["Economy", "Compact", "Mid-size", "Full-size", "Luxury", "SUV", "Van"], 
     default: "Economy" 
+  },
+  features: {
+    gps: { type: Boolean, default: false },
+    bluetooth: { type: Boolean, default: false },
+    sunroof: { type: Boolean, default: false },
+    usbPorts: { type: Number, default: 0 },
+    androidAuto: { type: Boolean, default: false },
+    appleCarPlay: { type: Boolean, default: false },
+    childSeat: { type: Boolean, default: false },
+    snowChains: { type: Boolean, default: false }
   },
   fuelType: { 
     type: String, 

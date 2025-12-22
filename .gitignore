@@ -21,3 +21,9 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Create/update .gitignore
+echo ".env" >> .gitignore
+echo "node_modules/" >> .gitignore
+echo ".DS_Store" >> .gitignore
+echo "build/" >> .gitignore

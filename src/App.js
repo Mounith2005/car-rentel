@@ -14,6 +14,7 @@ import AdminSettings from "./AdminSettings";
 import CarManagement from "./CarManagement";
 import BookingManagement from "./BookingManagement";
 import AnalyticsDashboard from "./AnalyticsDashboard";
+import CarHealthPage from './pages/CarHealthPage';
 import "./App.css";
 
 function App() {
@@ -189,6 +190,7 @@ function App() {
         <Route path="/admin-login" element={<AdminLogin onAdminLogin={(ok) => { if (ok) { setIsAdmin(true); localStorage.setItem("isAdmin", "true"); } }} />} />
         <Route path="/contact" element={<Contact />} />
         {user && <Route path="/profile" element={<Profile username={user} />} />}
+        <Route path="/car-health/:carId" element={<CarHealthPage />} />
       </Routes>
 
       {/* Footer */}

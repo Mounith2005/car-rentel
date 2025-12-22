@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import PaymentModal from "./PaymentModal";
+import LocationPicker from "./LocationPicker";
 
 function Booking({ username }) { // email passed as prop
   const [cars, setCars] = useState([]);
@@ -9,6 +11,11 @@ function Booking({ username }) { // email passed as prop
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [message, setMessage] = useState("");
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [selectedBooking, setSelectedBooking] = useState(null);
+  const [doorStepDelivery, setDoorStepDelivery] = useState(false);
+  const [deliveryLocation, setDeliveryLocation] = useState(null);
+  const [phoneNumber, setPhoneNumber] = useState("");
 
   // Fetch cars and bookings
   useEffect(() => {
@@ -23,15 +30,31 @@ function Booking({ username }) { // email passed as prop
       return;
     }
 
+    if (doorStepDelivery && !deliveryLocation) {
+      setMessage("Please select a delivery location");
+      return;
+    }
+
+    if (doorStepDelivery && !phoneNumber) {
+      setMessage("Please enter your phone number for delivery");
+      return;
+    }
+
     try {
-      const res = await axios.post("/api/bookings", {
+      const bookingData = {
         carId: selectedCar._id,
         carName: selectedCar.name,
         user: username,
         userEmail: email,
         fromDate,
         toDate,
-      });
+        doorStepDelivery,
+        phoneNumber: phoneNumber || undefined,
+        deliveryAddress: doorStepDelivery ? deliveryLocation?.address : undefined,
+        deliveryCoordinates: doorStepDelivery ? deliveryLocation?.coordinates : undefined,
+      };
+
+      const res = await axios.post("/api/bookings", bookingData);
       
       const booking = res.data.booking;
       const daysDiff = Math.ceil((new Date(toDate) - new Date(fromDate)) / (1000 * 60 * 60 * 24));
@@ -49,15 +72,26 @@ function Booking({ username }) { // email passed as prop
     }
   };
 
-  const handleAdvancePayment = async (bookingId) => {
+  const handleAdvancePayment = (booking) => {
+    setSelectedBooking(booking);
+    setShowPaymentModal(true);
+  };
+
+  const handlePaymentSuccess = async (paymentData) => {
     try {
-      const res = await axios.patch(`/api/bookings/${bookingId}/advance-payment`);
-      setMessage(res.data.message);
+      // Call the payment API endpoint
+      const res = await axios.post('/api/payments/advance', paymentData);
       
+      setMessage(res.data.message);
+      setShowPaymentModal(false);
+      setSelectedBooking(null);
+      
+      // Refresh bookings
       const bookingsRes = await axios.get("/api/bookings");
       setBookings(bookingsRes.data);
     } catch (err) {
       setMessage(err.response?.data?.message || "Payment failed");
+      setShowPaymentModal(false);
     }
   };
 
@@ -73,9 +107,15 @@ function Booking({ username }) { // email passed as prop
     }
   };
 
-  const handleCancel = async (id) => {
+  const handleCancel = async (booking) => {
+    const now = new Date();
+    if (new Date(booking.fromDate) <= now) {
+      setMessage("Trips that have started can no longer be cancelled. Please contact support for assistance.");
+      return;
+    }
+
     try {
-      const res = await axios.delete(`/api/bookings/${id}`);
+      const res = await axios.delete(`/api/bookings/${booking._id}`);
       setMessage(res.data.message);
 
       const bookingsRes = await axios.get("/api/bookings");
@@ -87,9 +127,32 @@ function Booking({ username }) { // email passed as prop
 
   const isBooked = (car) => {
     const today = new Date();
-    return bookings.find(
-      (b) => b.carId === car._id && new Date(b.toDate) >= today
-    );
+    today.setHours(0, 0, 0, 0); // Reset time to start of day for accurate comparison
+    
+    return bookings.find((b) => {
+      // Skip cancelled or completed bookings
+      if (b.status === "cancelled" || b.status === "completed") {
+        return false;
+      }
+      
+      // Skip expired bookings (toDate has passed)
+      const toDate = new Date(b.toDate);
+      toDate.setHours(0, 0, 0, 0);
+      if (toDate < today) {
+        return false;
+      }
+      
+      // Check if this booking is for the car and is still active
+      if (b.carId === car._id) {
+        const fromDate = new Date(b.fromDate);
+        fromDate.setHours(0, 0, 0, 0);
+        
+        // Booking is active if it hasn't started yet (future booking) or is currently ongoing
+        return fromDate >= today || (fromDate <= today && toDate >= today);
+      }
+      
+      return false;
+    });
   };
 
   return (
@@ -119,7 +182,7 @@ function Booking({ username }) { // email passed as prop
                 border: selectedCar?._id === car._id ? "2px solid #10b981" : "1px solid #e5e7eb",
                 borderRadius: "12px",
                 padding: "12px",
-                width: "100%",
+                width: "90%",
                 cursor: booked ? "not-allowed" : "pointer",
                 opacity: booked ? 0.6 : 1,
                 boxShadow: "0 6px 18px rgba(0,0,0,0.06)",
@@ -156,6 +219,17 @@ function Booking({ username }) { // email passed as prop
             />
           </div>
           <div style={styles.formGroup}>
+            <label style={styles.label}>Phone Number: </label>
+            <input
+              type="tel"
+              value={phoneNumber}
+              onChange={(e) => setPhoneNumber(e.target.value)}
+              placeholder="+91 1234567890"
+              required
+              style={styles.input}
+            />
+          </div>
+          <div style={styles.formGroup}>
             <label style={styles.label}>From Date: </label>
             <input
               type="date"
@@ -175,6 +249,37 @@ function Booking({ username }) { // email passed as prop
               style={styles.input}
             />
           </div>
+          
+          <div style={{
+            ...styles.formGroup,
+            padding: '16px',
+            backgroundColor: '#f0fdf4',
+            borderRadius: '8px',
+            border: '1px solid #86efac'
+          }}>
+            <label style={{ display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={doorStepDelivery}
+                onChange={(e) => setDoorStepDelivery(e.target.checked)}
+                style={{ marginRight: '8px', width: '18px', height: '18px', cursor: 'pointer' }}
+              />
+              <span style={{ fontWeight: 'bold', color: '#059669' }}>
+                🚗 Door-Step Delivery (+₹{selectedCar.rent * 0.1})
+              </span>
+            </label>
+            <p style={{ margin: '8px 0 0 26px', fontSize: '12px', color: '#065f46' }}>
+              We'll deliver the car to your location
+            </p>
+          </div>
+
+          {doorStepDelivery && (
+            <LocationPicker
+              onLocationSelect={setDeliveryLocation}
+              initialLocation={deliveryLocation}
+            />
+          )}
+
           <button type="submit" style={styles.button}>Confirm Booking</button>
         </form>
       )}
@@ -238,30 +343,94 @@ function Booking({ username }) { // email passed as prop
                   )}
                 </div>
 
-                <div style={{ display: "flex", gap: "8px", marginTop: "12px" }}>
+                <div style={{ display: "flex", gap: "8px", marginTop: "12px", flexWrap: "wrap" }}>
                   {b.paymentStatus === "pending" && (
-                    <button 
-                      onClick={() => handleAdvancePayment(b._id)} 
-                      style={{
-                        padding: "8px 12px",
-                        backgroundColor: "#3b82f6",
-                        color: "#fff",
-                        border: "none",
-                        borderRadius: "6px",
-                        cursor: "pointer",
-                        fontSize: "14px"
-                      }}
-                    >
-                      Pay Advance (₹{b.advanceAmount})
-                    </button>
+                    <>
+                      {!b.adminApproved ? (
+                        <div style={{
+                          padding: "8px 12px",
+                          backgroundColor: "#fef3c7",
+                          color: "#92400e",
+                          border: "1px solid #fbbf24",
+                          borderRadius: "6px",
+                          fontSize: "14px",
+                          fontWeight: 600
+                        }}>
+                          ⏳ Waiting for Admin Approval
+                        </div>
+                      ) : (
+                        <button 
+                          onClick={() => handleAdvancePayment(b)} 
+                          style={{
+                            padding: "8px 12px",
+                            backgroundColor: "#3b82f6",
+                            color: "#fff",
+                            border: "none",
+                            borderRadius: "6px",
+                            cursor: "pointer",
+                            fontSize: "14px"
+                          }}
+                        >
+                          Pay Advance (₹{b.advanceAmount})
+                        </button>
+                      )}
+                    </>
                   )}
                   
                   {b.paymentStatus === "advance_paid" && (
+                    <>
+                      {!b.adminApproved ? (
+                        <div style={{
+                          padding: "8px 12px",
+                          backgroundColor: "#fef3c7",
+                          color: "#92400e",
+                          border: "1px solid #fbbf24",
+                          borderRadius: "6px",
+                          fontSize: "14px",
+                          fontWeight: 600
+                        }}>
+                          ⏳ Advance paid - Waiting for Admin Approval
+                        </div>
+                      ) : (
+                        <>
+                          <button 
+                            onClick={() => handleFullPayment(b._id)} 
+                            style={{
+                              padding: "8px 12px",
+                              backgroundColor: "#10b981",
+                              color: "#fff",
+                              border: "none",
+                              borderRadius: "6px",
+                              cursor: "pointer",
+                              fontSize: "14px"
+                            }}
+                          >
+                            Pay Remaining (₹{b.totalAmount - b.advanceAmount})
+                          </button>
+                          {b.status === "confirmed" && (
+                            <div style={{
+                              padding: "8px 12px",
+                              backgroundColor: "#d1fae5",
+                              color: "#065f46",
+                              borderRadius: "6px",
+                              fontSize: "14px",
+                              fontWeight: 600
+                            }}>
+                              ✓ Approved - Trip confirmed
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </>
+                  )}
+                  
+                  {/* Hide cancel button if trip is completed or already started */}
+                  {b.status !== "completed" && new Date(b.fromDate) > new Date() ? (
                     <button 
-                      onClick={() => handleFullPayment(b._id)} 
+                      onClick={() => handleCancel(b)} 
                       style={{
                         padding: "8px 12px",
-                        backgroundColor: "#10b981",
+                        backgroundColor: "#ef4444",
                         color: "#fff",
                         border: "none",
                         borderRadius: "6px",
@@ -269,30 +438,52 @@ function Booking({ username }) { // email passed as prop
                         fontSize: "14px"
                       }}
                     >
-                      Pay Remaining (₹{b.totalAmount - b.advanceAmount})
+                      Cancel
                     </button>
+                  ) : b.status === "completed" ? (
+                    <div
+                      style={{
+                        padding: "8px 12px",
+                        backgroundColor: "#dbeafe",
+                        color: "#1e40af",
+                        borderRadius: "6px",
+                        fontSize: "13px",
+                        fontWeight: 600
+                      }}
+                    >
+                      ✓ Trip Completed
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        padding: "8px 12px",
+                        backgroundColor: "#e5e7eb",
+                        color: "#4b5563",
+                        borderRadius: "6px",
+                        fontSize: "13px",
+                        fontWeight: 600
+                      }}
+                    >
+                      Cancellation closed
+                    </div>
                   )}
-                  
-                  <button 
-                    onClick={() => handleCancel(b._id)} 
-                    style={{
-                      padding: "8px 12px",
-                      backgroundColor: "#ef4444",
-                      color: "#fff",
-                      border: "none",
-                      borderRadius: "6px",
-                      cursor: "pointer",
-                      fontSize: "14px"
-                    }}
-                  >
-                    Cancel
-                  </button>
                 </div>
               </div>
             </li>
           );
         })}
       </ul>
+
+      {showPaymentModal && selectedBooking && (
+        <PaymentModal
+          booking={selectedBooking}
+          onClose={() => {
+            setShowPaymentModal(false);
+            setSelectedBooking(null);
+          }}
+          onPaymentSuccess={handlePaymentSuccess}
+        />
+      )}
     </div>
   );
 }

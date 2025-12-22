@@ -16,12 +16,35 @@ router.post("/", async (req, res) => {
     const car = await Car.findById(carId);
     if (!car) return res.status(404).json({ message: "Car not found" });
 
-    // Check overlapping bookings
+    // Check overlapping bookings (exclude cancelled, completed, and expired bookings)
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
     const existingBookings = await Booking.find({ carId });
-    const overlap = existingBookings.some((b) => {
+    const activeBookings = existingBookings.filter((b) => {
+      // Exclude cancelled or completed bookings
+      if (b.status === "cancelled" || b.status === "completed") {
+        return false;
+      }
+      
+      // Exclude expired bookings (toDate has passed)
+      const bookedTo = new Date(b.toDate);
+      bookedTo.setHours(0, 0, 0, 0);
+      if (bookedTo < today) {
+        return false;
+      }
+      
+      return true;
+    });
+    
+    const overlap = activeBookings.some((b) => {
       const bookedFrom = new Date(b.fromDate);
       const bookedTo = new Date(b.toDate);
-      return new Date(fromDate) <= bookedTo && new Date(toDate) >= bookedFrom;
+      const newFrom = new Date(fromDate);
+      const newTo = new Date(toDate);
+      
+      // Check if date ranges overlap
+      return newFrom <= bookedTo && newTo >= bookedFrom;
     });
 
     if (overlap) return res.status(400).json({ message: "Car is already booked in this date range." });
@@ -163,11 +186,12 @@ router.patch("/:id/advance-payment", async (req, res) => {
     }
 
     booking.paymentStatus = "advance_paid";
-    booking.status = "confirmed";
+    // Keep status as "pending" - admin needs to approve after advance payment
+    // booking.status remains "pending" until admin approves
     await booking.save();
 
     res.json({ 
-      message: "Advance payment processed successfully",
+      message: "Advance payment processed successfully. Waiting for admin approval.",
       booking 
     });
   } catch (err) {
@@ -191,6 +215,62 @@ router.patch("/:id/full-payment", async (req, res) => {
 
     res.json({ 
       message: "Full payment processed successfully",
+      booking 
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
+// Admin approve booking (only after advance payment)
+router.patch("/:id/approve", async (req, res) => {
+  try {
+    const { adminEmail } = req.body;
+    
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    if (booking.adminApproved) {
+      return res.status(400).json({ message: "Booking already approved" });
+    }
+
+    // Cannot approve completed or cancelled trips
+    if (booking.status === "completed" || booking.status === "cancelled") {
+      return res.status(400).json({ 
+        message: "Cannot approve booking. Trip is already completed or cancelled." 
+      });
+    }
+
+    // Admin can only approve if advance payment is made
+    if (booking.paymentStatus !== "advance_paid" && booking.paymentStatus !== "fully_paid") {
+      return res.status(400).json({ 
+        message: "Cannot approve booking. Advance payment must be completed first." 
+      });
+    }
+
+    booking.adminApproved = true;
+    booking.approvedBy = adminEmail || 'admin';
+    booking.approvedAt = new Date();
+    // Set status to confirmed when admin approves (after advance payment)
+    if (booking.status === "pending") {
+      booking.status = "confirmed";
+    }
+    await booking.save();
+
+    // Send approval email to user (optional)
+    if (isEmailEnabled) {
+      const msg = {
+        to: booking.userEmail,
+        from: SENDGRID_FROM,
+        subject: "Booking Approved - Payment Required",
+        text: `Hello ${booking.user},\n\nYour booking for ${booking.carName} has been approved by admin!\n\nBooking Details:\n- From: ${new Date(booking.fromDate).toLocaleDateString()}\n- To: ${new Date(booking.toDate).toLocaleDateString()}\n- Total Amount: ₹${booking.totalAmount}\n- Advance Payment Required: ₹${booking.advanceAmount}\n\nPlease proceed with the advance payment to confirm your booking.\n\nThank you!`,
+      };
+      sgMail.send(msg).catch(err => console.error("SendGrid error:", err?.response?.body || err));
+    }
+
+    res.json({ 
+      message: "Booking approved successfully. User can now proceed with payment.",
       booking 
     });
   } catch (err) {
