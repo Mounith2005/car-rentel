@@ -25,19 +25,17 @@ app.use("/api/cars", require("./routes/cars"));
 app.use("/api/bookings", require("./routes/bookings"));
 app.use("/api/payments", require("./routes/payments"));
 
-// Connect MongoDB with enhanced error handling and retry logic
-// Connect MongoDB with enhanced error handling and retry logic
 const connectDB = async () => {
   try {
-    // Get connection string from environment or use default
-    const MONGODB_URI = process.env.MONGODB_URI || "mongodb+srv://carrental:mounith2005@cluster0.loues8j.mongodb.net/car_rental?retryWrites=true&w=majority";
+    // Get connection string from environment
+    const MONGODB_URI = process.env.MONGODB_URI;
     
     // Validate connection string
     if (!MONGODB_URI) {
       throw new Error('MONGODB_URI is not defined in environment variables');
     }
 
-    console.log('Connecting to MongoDB...');
+    console.log('Connecting to MongoDB with URI:', MONGODB_URI ? 'URI found' : 'No URI found');
     
     const conn = await mongoose.connect(MONGODB_URI, {
       useNewUrlParser: true,
@@ -48,25 +46,9 @@ const connectDB = async () => {
     });
     
     console.log(`MongoDB Connected: ${conn.connection.host}`);
-    
-    // Handle connection events
-    mongoose.connection.on('error', (err) => {
-      console.error('MongoDB connection error:', err.message);
-    });
-    
-    mongoose.connection.on('disconnected', () => {
-      console.log('MongoDB disconnected. Attempting to reconnect...');
-      setTimeout(connectDB, 5000);
-    });
-    
-    mongoose.connection.on('reconnected', () => {
-      console.log('MongoDB reconnected successfully');
-    });
-    
     return conn;
   } catch (error) {
     console.error('MongoDB connection failed:', error.message);
-    // Retry connection after 5 seconds
     console.log('Retrying connection in 5 seconds...');
     setTimeout(connectDB, 5000);
   }
